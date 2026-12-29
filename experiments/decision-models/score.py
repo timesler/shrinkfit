@@ -195,7 +195,8 @@ def chat_scores(variant, r, F):
 # ---------------------------------------------------------------- driver
 
 def score_one(cfg, cid):
-    fam, model, variant = cfg.split(":")
+    fam, rest = cfg.split(":", 1)            # model ids may themselves contain ':' (e.g. ':free')
+    model, variant = rest.rsplit(":", 1)
     for attempt in range(3):
         try:
             if fam == "dec":

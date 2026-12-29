@@ -46,7 +46,7 @@ def scores_for(tag, cid):
 def run(job):
     tag, pruner, cid, frac = job
     key = f"{tag}|{pruner}|{cid}|{frac}"
-    if key in CACHE:
+    if CACHE.get(key) is not None:      # a cached None may only mean the scores were not there yet
         return key, CACHE[key]
     src = pool[cid]
     b = budget_for(src["text"], frac)
@@ -97,12 +97,22 @@ def main():
     a = sys.argv[1:]
     pr = a[a.index("--pruner") + 1] if "--pruner" in a else "condense"
     fracs = tuple(float(x) for x in a[a.index("--fracs") + 1].split(",")) if "--fracs" in a else FRACS
-    tags = [x for i, x in enumerate(a) if not x.startswith("--") and (i == 0 or a[i - 1] not in ("--pruner", "--fracs"))]
+    tags = [x for i, x in enumerate(a) if not x.startswith("--")
+            and (i == 0 or a[i - 1] not in ("--pruner", "--fracs", "--cache"))]
     pruners = ("condense", "greedy") if pr == "both" else (pr,)
     SC = {t: json.load(open(f"results/scores/{t}.json")) for t in tags if not t.startswith("heuristic")}
     os.makedirs("results/eval", exist_ok=True)
-    cpath = "results/eval/cache.json"
-    CACHE = json.load(open(cpath)) if os.path.exists(cpath) else {}
+    # separate caches let evaluations run in parallel; every cache file is read, only --cache is written
+    cpath = f"results/eval/{a[a.index('--cache') + 1]}.json" if "--cache" in a else "results/eval/cache.json"
+    CACHE = {}
+    for fn in sorted(os.listdir("results/eval")):
+        if fn.endswith(".json"):
+            try:
+                for k, v in json.load(open(os.path.join("results/eval", fn))).items():
+                    if v is not None or k not in CACHE:
+                        CACHE[k] = v
+            except ValueError:
+                pass
     allt = ["heuristic"] + [t for t in tags if t != "heuristic"]
     jobs = [(t, p, cid, f) for t in allt for p in pruners for cid in range(N) for f in fracs]
     with ThreadPoolExecutor(8) as ex:
