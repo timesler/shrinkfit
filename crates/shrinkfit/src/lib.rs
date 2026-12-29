@@ -424,7 +424,6 @@ pub fn shrink_with(v: &Value, opts: &Options, scorer: &dyn FieldScorer) -> Shrun
                 Ok((scores, note)) => {
                     let mut o = opts.clone();
                     o.model_scores = scores;
-                    o.model_score_weight = cfg.weight;
                     enriched = o;
                     model_scoring = Some(note);
                     &enriched

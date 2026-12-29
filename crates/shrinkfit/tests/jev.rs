@@ -154,7 +154,7 @@ fn model_scores_steer_which_fields_survive() {
     assert!(r
         .to_ascii_lowercase()
         .contains("authorization: bearer test-key"));
-    assert!(r.contains("typesafe/jev-1.13") && r.contains("results/*/beta"));
+    assert!(r.contains("typesafe/jev-1.16") && r.contains("results/*/beta"));
     assert!(
         r.contains("widgets") && r.contains("search"),
         "tool and arguments are sent"
@@ -373,56 +373,20 @@ fn with_jev(base: &str, f: impl FnOnce(&mut JevOptions)) -> Options {
 }
 
 #[test]
-fn the_request_carries_labelled_examples_unless_told_otherwise() {
+fn the_request_is_just_the_call_and_the_fields() {
     let (base, seen) = serve(scoring(|_| 0.5), 0);
-    let src = records();
-    shrink_str(&src, &with_jev(&base, |_| {})).unwrap();
-    shrink_str(&src, &with_jev(&base, |j| j.examples = 0)).unwrap();
-    shrink_str(
-        &src,
-        &with_jev(&base, |j| {
-            j.bank = Some(
-                r#"[{"tool":"my_own_tool","arguments":"{}","fields":[
-                    {"path":"/results/*/id","example_values":["a"],"verdict":"essential"},
-                    {"path":"/results/*/alpha","example_values":["b"],"verdict":"drop"}]}]"#
-                    .into(),
-            );
-        }),
-    )
-    .unwrap();
+    shrink_str(&records(), &with_jev(&base, |_| {})).unwrap();
     let requests = seen.lock().unwrap();
-    assert_eq!(requests.len(), 3);
-    assert!(requests[0].contains("labelled_examples") && requests[0].contains("verdict"));
-    assert!(
-        !requests[1].contains("labelled_examples"),
-        "examples: 0 sends none"
-    );
-    assert!(
-        requests[2].contains("my_own_tool"),
-        "a custom bank replaces the bundled one"
-    );
-    assert!(!requests[2].contains("airtable"), "{}", &requests[2][..200]);
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains("output_fields") && requests[0].contains("tool_call"));
+    assert!(!requests[0].contains("labelled_examples"));
 }
 
 #[test]
-fn weight_zero_ignores_the_model_and_the_default_trusts_it() {
+fn the_model_alone_ranks_the_fields_it_scored() {
     let favour = |p: &str| if p.ends_with("beta") { 1.0 } else { 0.0 };
     let (base, _) = serve(scoring(favour), 0);
-    let src = records();
-    let plain = shrink_str(
-        &src,
-        &Options {
-            jev: None,
-            ..options(&base, Some("k"))
-        },
-    )
-    .unwrap();
-    let ignored = shrink_str(&src, &with_jev(&base, |j| j.weight = 0.0)).unwrap();
-    assert_eq!(
-        ignored.text, plain.text,
-        "weight 0 gives the built-in result"
-    );
-    let trusted = shrink_str(&src, &with_jev(&base, |_| {})).unwrap();
+    let trusted = shrink_str(&records(), &with_jev(&base, |_| {})).unwrap();
     assert_eq!(keys(&trusted.text), ["beta"]);
 }
 
@@ -496,7 +460,7 @@ fn the_second_response_of_the_same_shape_needs_no_request() {
 }
 
 #[test]
-fn the_cache_keys_on_tool_endpoint_examples_and_fields_and_can_be_switched_off() {
+fn the_cache_keys_on_tool_endpoint_and_fields_and_can_be_switched_off() {
     let (base, seen) = serve(scoring(|_| 0.5), 0);
     let src = records();
     let requests = || seen.lock().unwrap().len();
@@ -510,21 +474,15 @@ fn the_cache_keys_on_tool_endpoint_examples_and_fields_and_can_be_switched_off()
     )
     .unwrap();
     assert_eq!(requests(), 2, "another tool is a different key");
-    shrink_str(&src, &with_jev(&base, |j| j.examples = 2)).unwrap();
-    assert_eq!(
-        requests(),
-        3,
-        "a different number of examples is a different key"
-    );
     let fewer = src.replace(r#","beta":"#, r#","gamma":"#);
     shrink_str(&fewer, &options(&base, Some("k"))).unwrap();
-    assert_eq!(requests(), 4, "a different field set is a different key");
+    assert_eq!(requests(), 3, "a different field set is a different key");
     shrink_str(&src, &with_jev(&base, |j| j.cache = false)).unwrap();
     shrink_str(&src, &with_jev(&base, |j| j.cache = false)).unwrap();
-    assert_eq!(requests(), 6, "cache: false asks every time");
+    assert_eq!(requests(), 5, "cache: false asks every time");
     // The arguments are deliberately not part of the key.
     let mut other_args = options(&base, Some("k"));
     other_args.arguments_raw = Some(r#"{"query":"something else"}"#.into());
     shrink_str(&src, &other_args).unwrap();
-    assert_eq!(requests(), 6);
+    assert_eq!(requests(), 5);
 }

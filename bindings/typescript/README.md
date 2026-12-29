@@ -61,7 +61,7 @@ const { text, report } = await shrinkWithReportAsync(data, 4000, {
   arrayStrategy: "condense",
   jev: { tool: "search_issues" },        // key from OPENROUTER_API_KEY, or jev: { apiKey }
 });
-report.model_scoring;                    // 'scored 24 fields with typesafe/jev-1.13 in 231 ms'
+report.model_scoring;                    // 'scored 24 fields with typesafe/jev-1.16 in 231 ms'
 ```
 
 WebAssembly cannot open network connections, so shrinkfit builds the request and reads the reply, and your
@@ -71,7 +71,7 @@ tells you why. It sends field names and a few example values to OpenRouter, so n
 code. In an evaluation on 238 tool responses it raised the share of essential fields kept at a 25% budget from
 0.77 to 0.85. See the
 [model scoring guide](https://github.com/timesler/shrinkfit/blob/main/docs/model-scoring.md).
-*(Needs shrinkfit 0.3.0 or later; the labelled examples need 0.4.0 or later.)*
+*(Needs shrinkfit 0.3.0 or later.)*
 
 ## More
 

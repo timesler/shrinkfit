@@ -1,9 +1,11 @@
-"""Build the bank of labelled examples that is shown to Jev with every request.
+"""Build banks of labelled examples to show a decision model with a request (experiments only).
+
+shrinkfit itself no longer sends examples: with typesafe/jev-1.16 they made the results worse
+(see experiments/decision-models), so the bank that used to be compiled into the library is gone.
 
 Reads the labelled responses (data/lab_feats.json, data/lab_labels.json) and writes
-  crates/shrinkfit/src/jev_bank.json   the bank compiled into shrinkfit (all servers)
   data/bank_fold0.json, bank_fold1.json  banks from one fold of servers each, used to score the OTHER fold,
-                                         so the shipped retrieval can be evaluated without leakage
+                                         so retrieval can be evaluated without leakage
 
 An entry is one labelled response: the tool call and up to 40 fields, each with up to two short example values and a
 verdict (essential, useful or drop). Entries are distinct (tool, response shape) pairs, at most three per tool.
@@ -63,8 +65,6 @@ def write(path, bank):
     return len(bank), len(text.encode("utf-8"))
 
 
-n, size = write(os.path.join(ROOT, "..", "..", "crates", "shrinkfit", "src", "jev_bank.json"), select(cases))
-print(f"built-in bank: {n} examples, {size / 1024:.0f} KiB")
 for fold, keep in ((0, lambda c: server(c) in FOLD0), (1, lambda c: server(c) not in FOLD0)):
     n, size = write(os.path.join(ROOT, "data", f"bank_fold{fold}.json"), select([c for c in cases if keep(c)]))
     print(f"bank_fold{fold}.json (servers of fold {fold}): {n} examples, {size / 1024:.0f} KiB")
