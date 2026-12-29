@@ -75,17 +75,7 @@ test("async jev: the core builds the request, fetch sends it, the core blends th
   assert.equal(log[0].init.headers.Authorization, "Bearer test-key");
   assert.equal(log[0].body.model, "typesafe/jev-1.16");
   const state = JSON.parse(log[0].body.state);
-  assert.equal(state.labelled_examples, undefined, "no labelled examples by default");
-  // jev.examples and jev.bank reach the core.
-  const two = [];
-  await shrinkAsync({ results: jevRows() }, 1500, { ...options, jev: { ...options.jev, examples: 2, fetch: fakeFetch("beta", two) } });
-  const shown = JSON.parse(two[0].body.state).labelled_examples;
-  assert.equal(shown.length, 2);
-  assert.ok(shown[0].fields.every((f) => ["essential", "useful", "drop"].includes(f.verdict)));
-  const own = [];
-  const bank = [{ tool: "my_tool", arguments: "{}", fields: [{ path: "/a/*/x", example_values: ["1"], verdict: "essential" }, { path: "/a/*/y", example_values: ["2"], verdict: "drop" }] }];
-  await shrinkAsync({ results: jevRows() }, 1500, { ...options, jev: { ...options.jev, bank, fetch: fakeFetch("beta", own) } });
-  assert.equal(JSON.parse(own[0].body.state).labelled_examples[0].tool_call.name, "my_tool");
+  assert.deepEqual(Object.keys(state), ["tool_call", "output_fields"]);
   const flipped = await shrinkAsync({ results: jevRows() }, 1500, { ...options, jev: { ...options.jev, fetch: fakeFetch("alpha") } });
   assert.deepEqual(Object.keys(JSON.parse(flipped).results[0]), ["alpha"]);
 });

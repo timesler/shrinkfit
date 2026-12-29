@@ -146,6 +146,10 @@ is what the examples sharpen. Hence yes/no with examples is the default.
 
 ### What shipped
 
+> **Superseded.** The [December 2026 re-evaluation](../decision-models/README.md) found that `typesafe/jev-1.16`
+> does as well with no examples, and worse with them. shrinkfit now sends no examples, and the bundled bank and the
+> `examples`, `bank` and `weight` options described below have been removed.
+
 The best configuration became the default (`jev` with no other options):
 
 * the **yes/no form** with the **four most similar labelled examples** from a bundled bank of 39 examples from 20 tools

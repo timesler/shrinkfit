@@ -123,12 +123,11 @@ the heuristic on servers it has not seen: +0.001 [-0.018, +0.021].
 
 ## Recommendation
 
-* Default to `typesafe/jev-1.16` with no examples (done on this branch). Keep yes/no per field, the rank transform,
-  weight 1 and `condense`.
-* Simplify next: with examples off by default, the bundled bank (96 KB of JSON compiled into every build), the
-  similarity picker and the `examples` / `bank` options are only needed by people who bring their own bank. Removing
-  them takes out a few hundred lines of `jev.rs`, two options in each binding and a section of the docs. That is a
-  breaking change, so it is left for a decision.
+* Use `typesafe/jev-1.16` with no examples, yes/no per field, the rank transform, the model's ranking on its own,
+  and `condense`. Done on this branch.
+* Remove what that makes unnecessary: the bundled bank (96 KB of JSON compiled into every build), the similarity
+  picker, and the `examples`, `bank` and `weight` options in the core, the CLI and both bindings. Done on this
+  branch, with no compatibility shims: the removed options are now rejected as unknown.
 * No-key: do not ship a local model. If one is wanted later, make it a separate optional package that downloads
   T-Decision on first use and asks one `choice` question; expect about half the gain and seconds, not milliseconds.
 * Worth a separate look: the rank path helps the heuristic at 25 to 50% and hurts it at 5 to 10% (finding 9).

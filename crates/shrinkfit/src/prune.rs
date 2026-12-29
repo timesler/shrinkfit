@@ -155,17 +155,16 @@ impl<'a> Pruner<'a> {
         }
     }
 
-    /// The built-in score of the field at `abs`, pulled towards an externally supplied
-    /// score when one names it: the caller's `field_scores` first, else the decision
-    /// model's scores, each with its own weight.
+    /// The score of the field at `abs`: the built-in one pulled towards the caller's
+    /// `field_scores` when they name it (by `field_score_weight`), else the decision
+    /// model's score in place of the built-in one, else the built-in one.
     pub(crate) fn with_external(&self, abs: &[String], base: f64) -> f64 {
         if let Some((_, ext)) = self.external.iter().find(|(p, _)| p.matches(abs)) {
             let w = self.opts.field_score_weight;
             return (1.0 - w) * base + w * ext;
         }
         if let Some((_, ext)) = self.model_scored.iter().find(|(p, _)| p.matches(abs)) {
-            let w = self.opts.model_score_weight;
-            return (1.0 - w) * base + w * ext;
+            return *ext;
         }
         base
     }
