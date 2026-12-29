@@ -4,10 +4,11 @@ shrinkfit decides which fields of a large response to keep. By default it uses a
 With one option, it can instead ask a **decision model** that has seen the tool call and the field names, and
 rank the fields by the model's judgement.
 
-> **Availability.** Model scoring needs shrinkfit **0.3.0 or later**. This page describes `main`, which ships after
-> 0.4.0: one model (`typesafe/jev-1.16`), no labelled examples, and the model's ranking used on its own. Releases
-> 0.3.0 and 0.4.0 used `typesafe/jev-1.13` and had `examples`, `weight` and `bank` options, which are gone: with
-> the current model, examples and blending both made the results worse (see [why use it](#why-use-it)). Model scoring is
+> **Availability.** Model scoring needs shrinkfit **0.3.0 or later**. The score cache (`cache` option) needs
+> **0.5.0 or later**. This page describes `main`, which ships after 0.6.0: one model (`typesafe/jev-1.16`), no
+> labelled examples, and the model's ranking used on its own. Releases 0.3.0 to 0.6.0 used `typesafe/jev-1.13`, and
+> 0.4.0 to 0.6.0 had `examples`, `weight` and `bank` options, which are gone: with the current model, examples and
+> blending both made the results worse (see [why use it](#why-use-it)). Model scoring is
 > opt-in and best effort, and shrinkfit behaves exactly as before unless you turn it on.
 
 * [Try it](#try-it)
@@ -97,12 +98,12 @@ being shrunk:
 | **`jev-1.16`, no examples (what shrinkfit does)** | **0.792** | **0.851** | **0.709** | **0.801** |
 | `jev-1.16` with 4 labelled examples | 0.731 | 0.771 | 0.683 | 0.767 |
 | `jev-1.13`, no examples | 0.780 | 0.848 | 0.678 | 0.768 |
-| `jev-1.13` with 4 labelled examples (shrinkfit 0.4.0) | 0.793 | 0.854 | 0.706 | 0.795 |
+| `jev-1.13` with 4 labelled examples (shrinkfit 0.4.0 to 0.6.0) | 0.793 | 0.854 | 0.706 | 0.795 |
 | `jev-1.16`, blended 50/50 with the built-in score | 0.754 | 0.802 | 0.679 | 0.755 |
 
 Against the built-in scoring it keeps **+0.072 more labelled value at a 25% budget** (95% interval
 +0.048 to +0.099; +0.029 to +0.105 when whole servers are resampled) and +0.048 at 10% (+0.032 to +0.064). It is
-indistinguishable from the 0.4.0 design (difference -0.001 at 25%, interval -0.019 to +0.017) at about a quarter
+indistinguishable from the design in 0.4.0 to 0.6.0 (difference -0.001 at 25%, interval -0.019 to +0.017) at about a quarter
 of the cost per request. Labelled examples helped `jev-1.13` but **hurt** `jev-1.16` (-0.061 at 25%, interval -0.086
 to -0.036), so none are sent. Blending the scores with the built-in ones does **worse** than using them
 alone, because the model's ranking is better than the heuristic's and the blend dilutes it. Twenty-eight other decision
