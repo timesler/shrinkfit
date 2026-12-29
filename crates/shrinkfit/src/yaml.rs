@@ -187,13 +187,9 @@ fn plain_ok(s: &str) -> bool {
     let mut cs = s.chars();
     let c0 = cs.next().unwrap();
     let c1 = cs.next();
-    if c0.is_ascii_digit()
+    !(c0.is_ascii_digit()
         || c0 == '.'
-        || ((c0 == '+' || c0 == '-') && c1.is_some_and(|c| c.is_ascii_digit() || c == '.'))
-    {
-        return false;
-    }
-    true
+        || ((c0 == '+' || c0 == '-') && c1.is_some_and(|c| c.is_ascii_digit() || c == '.')))
 }
 
 fn scalar_string(s: &str) -> String {

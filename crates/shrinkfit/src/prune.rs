@@ -822,11 +822,11 @@ impl<'a> Pruner<'a> {
         push(0, &mut order, &mut taken);
         let mut seen = HashSet::new();
         seen.insert(meta.kids[0].shape);
-        for i in 1..n {
+        for (i, kid) in meta.kids.iter().enumerate().take(n).skip(1) {
             if seen.len() >= 64 {
                 break;
             }
-            if seen.insert(meta.kids[i].shape) {
+            if seen.insert(kid.shape) {
                 push(i, &mut order, &mut taken);
             }
         }
