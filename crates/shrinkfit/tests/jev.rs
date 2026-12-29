@@ -154,7 +154,7 @@ fn model_scores_steer_which_fields_survive() {
     assert!(r
         .to_ascii_lowercase()
         .contains("authorization: bearer test-key"));
-    assert!(r.contains("typesafe/jev-1.13") && r.contains("results/*/beta"));
+    assert!(r.contains("typesafe/jev-1.16") && r.contains("results/*/beta"));
     assert!(
         r.contains("widgets") && r.contains("search"),
         "tool and arguments are sent"
@@ -373,11 +373,11 @@ fn with_jev(base: &str, f: impl FnOnce(&mut JevOptions)) -> Options {
 }
 
 #[test]
-fn the_request_carries_labelled_examples_unless_told_otherwise() {
+fn the_request_carries_labelled_examples_only_when_asked() {
     let (base, seen) = serve(scoring(|_| 0.5), 0);
     let src = records();
+    shrink_str(&src, &with_jev(&base, |j| j.examples = 4)).unwrap();
     shrink_str(&src, &with_jev(&base, |_| {})).unwrap();
-    shrink_str(&src, &with_jev(&base, |j| j.examples = 0)).unwrap();
     shrink_str(
         &src,
         &with_jev(&base, |j| {
@@ -395,7 +395,7 @@ fn the_request_carries_labelled_examples_unless_told_otherwise() {
     assert!(requests[0].contains("labelled_examples") && requests[0].contains("verdict"));
     assert!(
         !requests[1].contains("labelled_examples"),
-        "examples: 0 sends none"
+        "the default sends none"
     );
     assert!(
         requests[2].contains("my_own_tool"),

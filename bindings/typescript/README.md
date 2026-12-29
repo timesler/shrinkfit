@@ -61,7 +61,7 @@ const { text, report } = await shrinkWithReportAsync(data, 4000, {
   arrayStrategy: "condense",
   jev: { tool: "search_issues" },        // key from OPENROUTER_API_KEY, or jev: { apiKey }
 });
-report.model_scoring;                    // 'scored 24 fields with typesafe/jev-1.13 in 231 ms'
+report.model_scoring;                    // 'scored 24 fields with typesafe/jev-1.16 in 231 ms'
 ```
 
 WebAssembly cannot open network connections, so shrinkfit builds the request and reads the reply, and your

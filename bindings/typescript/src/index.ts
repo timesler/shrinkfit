@@ -62,7 +62,7 @@ export interface ShrinkOptions {
   jev?: boolean | {
     apiKey?: string;
     tool?: string;
-    /** Labelled examples shown with the request: the N most similar from the bundled bank (default 4; 0 for none). */
+    /** Labelled examples shown with the request: the N most similar from the bank (default 0: none; 4 with your own `bank`). */
     examples?: number;
     /** How far the model's scores replace the built-in ones, 0 to 1 (default 1). */
     weight?: number;

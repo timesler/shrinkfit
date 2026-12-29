@@ -56,7 +56,7 @@ built-in heuristic. One option, no extra code:
 ```python
 # Set OPENROUTER_API_KEY in the environment (or pass jev={"api_key": ...} from your secrets store).
 r = shrink_with_report(data, 4000, array_strategy="condense", jev={"tool": "search_issues"})
-r.report["model_scoring"]       # 'scored 24 fields with typesafe/jev-1.13 in 231 ms'
+r.report["model_scoring"]       # 'scored 24 fields with typesafe/jev-1.16 in 231 ms'
 ```
 
 It is opt-in and best effort: if the call cannot be made, shrinkfit uses the built-in scoring and

@@ -1,12 +1,14 @@
 # Model scoring with Jev
 
 shrinkfit decides which fields of a large response to keep. By default it uses a built-in heuristic.
-With one option, it can instead ask a **decision model** that has seen the tool call, the field names and
-a few labelled examples of good choices, and rank the fields by the model's judgement.
+With one option, it can instead ask a **decision model** that has seen the tool call and the field names, and
+rank the fields by the model's judgement.
 
 > **Availability.** Model scoring needs shrinkfit **0.3.0 or later**. The labelled examples, the `examples`,
 > `weight` and `bank` options, and using Jev's scores on their own by default need **0.4.0 or later** (0.3.0 sends
-> no examples and blends the scores 50/50 with the built-in ones); the score cache is on `main` and ships after 0.4.0. Model scoring is
+> no examples and blends the scores 50/50 with the built-in ones); the score cache is on `main` and ships after 0.4.0.
+> The default model `typesafe/jev-1.16` with no examples is on `main` and ships after 0.4.0 (0.4.0 defaults to
+> `typesafe/jev-1.13` with four labelled examples). Model scoring is
 > opt-in and best effort, and shrinkfit behaves exactly as before unless you turn it on.
 
 * [Try it](#try-it)
@@ -24,7 +26,7 @@ a few labelled examples of good choices, and rank the fields by the model's judg
 ## Try it
 
 You need an [OpenRouter](https://openrouter.ai) API key with credit. Jev is the TypeSafe decision model
-`typesafe/jev-1.13`, [served through OpenRouter](https://openrouter.ai/docs/guides/community/jev). You
+`typesafe/jev-1.16`, [served through OpenRouter](https://openrouter.ai/docs/guides/community/jev). You
 never call it yourself.
 
 ```bash
@@ -39,7 +41,7 @@ from shrinkfit import shrink_with_report
 r = shrink_with_report(data, 4000, array_strategy="condense",
                        arguments={"jql": "project = OPS"},
                        jev={"tool": "search_issues"})        # or jev=True
-r.report["model_scoring"]    # 'scored 24 fields with typesafe/jev-1.13 in 318 ms'
+r.report["model_scoring"]    # 'scored 24 fields with typesafe/jev-1.16 in 318 ms'
 ```
 
 ```ts
@@ -86,22 +88,28 @@ labelled each field as essential, useful or droppable for a reader who has to sc
 follow-up calls. Twenty-four responses were labelled twice, and the labellers agreed on essential-or-not for 96%
 of fields (Cohen's kappa 0.88).
 
-**What survives a real shrink.** The actual command-line tool, `condense` with arguments, live against the
-service (237 responses; every request but one was answered, and that one fell back to the built-in scoring).
-The labelled examples shown with each request came only from servers *other than* the one being shrunk, so this
-measures how it behaves on tools it has never seen:
+**What survives a real shrink.** The actual command-line tool, `condense` with arguments, with each model's
+scores (237 responses; one has no essential field and is left out). Where labelled examples were shown they came
+only from servers *other than* the one being shrunk, so this measures tools the model has never seen:
 
 | | 25% budget: labelled value kept | essential fields kept | 10% budget: labelled value kept | essential fields kept |
 |---|---|---|---|---|
 | built-in scoring only | 0.720 | 0.766 | 0.661 | 0.742 |
-| Jev with no examples | 0.778 | 0.843 | 0.682 | 0.771 |
-| **Jev with 4 labelled examples (the default)** | **0.793** | **0.851** | **0.713** | **0.794** |
-| same, blended 50/50 with the built-in score | 0.750 | 0.798 | 0.694 | 0.772 |
+| **`jev-1.16`, no examples (the default)** | **0.792** | **0.851** | **0.709** | **0.801** |
+| `jev-1.16` with 4 labelled examples | 0.731 | 0.771 | 0.683 | 0.767 |
+| `jev-1.13`, no examples | 0.780 | 0.848 | 0.678 | 0.768 |
+| `jev-1.13` with 4 labelled examples (the default up to 0.4.0) | 0.793 | 0.854 | 0.706 | 0.795 |
+| `jev-1.16`, blended 50/50 with the built-in score | 0.754 | 0.802 | 0.679 | 0.755 |
 
-Against the built-in scoring the default keeps **+0.073 more labelled value at a 25% budget** (95% interval
-+0.049 to +0.099) and +0.053 at 10% (+0.033 to +0.073). The examples are worth +0.015 at 25% (just inside the
-noise) and +0.031 at 10% (outside it) on top of Jev alone. Blending the scores with the built-in ones does
-**worse** than using them alone, because the model's ranking is better than the heuristic's and the blend dilutes it.
+Against the built-in scoring the default keeps **+0.072 more labelled value at a 25% budget** (95% interval
++0.048 to +0.099; +0.029 to +0.105 when whole servers are resampled) and +0.048 at 10% (+0.032 to +0.064). It is
+indistinguishable from the previous default (difference -0.001 at 25%, interval -0.019 to +0.017) at about a quarter
+of the cost per request. Labelled examples helped `jev-1.13` but **hurt** `jev-1.16` (-0.061 at 25%, interval -0.086
+to -0.036), so none are sent by default. Blending the scores with the built-in ones does **worse** than using them
+alone, because the model's ranking is better than the heuristic's and the blend dilutes it. Twenty-eight other decision
+models were tried on the same task (fourteen on every response, fourteen on a 60-response screen); none beat
+`jev-1.16` and the best were level with it
+(see the [re-evaluation](../experiments/decision-models/README.md)).
 
 **How well fields are ranked** (AUC for essential fields on record-array fields; 1.0 is perfect):
 
@@ -109,8 +117,9 @@ noise) and +0.031 at 10% (outside it) on top of Jev alone. Blending the scores w
 |---|---|
 | shrinkfit heuristic | 0.79 |
 | heuristic + the call's arguments | 0.87 |
-| Jev with no examples | 0.88 |
-| **Jev with 4 labelled examples** | **0.94** |
+| `jev-1.13` with no examples | 0.88 |
+| `jev-1.13` with 4 labelled examples | 0.94 |
+| **`jev-1.16` with no examples (the default)** | **0.96** |
 
 Read these numbers with care:
 
@@ -129,9 +138,9 @@ The data, labelling protocol, scripts and every result, including the experiment
    tool's field set are already remembered (see [cost and speed](#cost-and-speed)), it skips to step 7.
 2. **List the fields.** Every distinct leaf path, with arrays written as `*` (`/issues/*/fields/summary`),
    and up to two short example values for each. At most 120 fields are sent.
-3. **Pick examples.** The four labelled examples from the [bank](#labelled-examples-and-the-bank) whose field names
-   best match this document (at most one per tool).
-4. **Ask.** One request to Jev's Decisions API with the examples, the tool name, the arguments, and one yes/no
+3. **Pick examples (off by default).** With `examples: N`, the N labelled examples from the
+   [bank](#labelled-examples-and-the-bank) whose field names best match this document (at most one per tool).
+4. **Ask.** One request to Jev's Decisions API with the tool name, the arguments, any examples, and one yes/no
    question per field: *is this field worth keeping when the response is truncated, so that an agent can still
    scan what it contains and make targeted follow-up calls?* All the questions travel in the one request.
 5. **Read the answers.** Jev returns a probability of "yes" for each field.
@@ -148,15 +157,17 @@ which applies to scores you supply yourself.
 
 ## Labelled examples and the bank
 
-Showing the model a few examples of good choices sharpens its answers. Each example is a labelled response: the
+Showing the model a few examples of good choices sharpened the answers of `typesafe/jev-1.13`, but not of the
+current default `typesafe/jev-1.16`, so no examples are sent unless you ask (`examples: N`). They remain useful for
+showing a model what good answers look like for *your* tools. Each example is a labelled response: the
 tool call and its fields, with a verdict of `essential`, `useful` or `drop` for each. shrinkfit ships a **bank of
-39 examples** from 20 tools, built from the labelled responses in the experiment, and sends the `examples` (default 4)
+39 examples** from 20 tools, built from the labelled responses in the experiment, and can send the `examples` (default 0)
 most similar to the document. Similarity is the overlap of field names and tool name, and no tool appears twice.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `examples` | `4` | How many examples to send. `0` sends none; the maximum is 12. Two capture most of the gain. |
-| `bank` | bundled | Your own examples, as an array (Python and TypeScript: pass the list; CLI: `--jev-bank FILE`). Use it to show the model what *your* tools' good answers look like. |
+| `examples` | `0` | How many examples to send. `0` sends none; the maximum is 12. With `typesafe/jev-1.16` they do not help (see the results). |
+| `bank` | bundled | Your own examples, as an array (Python and TypeScript: pass the list; CLI: `--jev-bank FILE`). Use it to show the model what *your* tools' good answers look like. Supplying a bank sends four of its examples unless `examples` says otherwise. |
 | `weight` | `1` | See above. |
 
 A bank entry looks like this:
@@ -192,11 +203,10 @@ logged or included in the report or in error messages.
 
 ## Cost and speed
 
-* About 5,000 to 8,000 input tokens per request with the default four examples (about 3,700 without). Jev charges
-  for input tokens only (currently $0.042 per million), which is about **$0.0003 per request** ($0.0001 with
-  `examples: 0`).
-* Measured latency from a laptop: median about **320 ms** with four examples (270 ms without), 90th percentile
-  about 450 ms. The default timeout is 3 seconds (`timeout_ms`).
+* About 4,800 input tokens per request on the evaluation responses (about 8,600 with four examples). Jev 1.16
+  charges for input tokens only (currently $0.021 per million), which is about **$0.0001 per request**.
+* Measured latency from a laptop: median about **135 ms**, 90th percentile about 200 ms (170 ms and 240 ms with
+  four examples). The default timeout is 3 seconds (`timeout_ms`).
 * One request per document that needs cutting, **the first time**. The scores are remembered per tool and field
   set (the model, endpoint, `tool`, example settings and the exact list of field paths; up to 256 sets, in memory
   for the life of the process). The next response with the same fields makes no request and costs nothing, and the
@@ -214,8 +224,8 @@ one-line note to stderr.
 
 | `report.model_scoring` says | Meaning and what to do |
 |---|---|
-| `scored 24 fields with typesafe/jev-1.13 in 318 ms` | It worked. |
-| `scored 24 fields with typesafe/jev-1.13 (cached)` | The scores for this tool's field set were remembered; no request was made. |
+| `scored 24 fields with typesafe/jev-1.16 in 318 ms` | It worked. |
+| `scored 24 fields with typesafe/jev-1.16 (cached)` | The scores for this tool's field set were remembered; no request was made. |
 | `unavailable: no OpenRouter API key (set OPENROUTER_API_KEY or jev.api_key); used the built-in scoring` | No key found. |
 | `unavailable: the service answered HTTP 401` | The key was rejected. |
 | `unavailable: the service answered HTTP 402` | The OpenRouter account has no credit. |
@@ -293,9 +303,11 @@ Patterns use the same syntax as `protect`; a score is 0 to 1 and is blended with
 questions inside it.
 
 **Why yes/no questions rather than one "which field matters most?" question?** We tested both. Without examples
-the single-question form does about as well and sends a smaller request (about 2,600 tokens against 3,700). But it does
-not improve with examples (it gets slightly worse), while the yes/no form improves clearly, so yes/no is the default. See
-the [experiment](../experiments/path-selection/README.md#few-shot-examples-in-jevs-input).
+the single-question form does about as well and sends a smaller request (about 2,600 tokens against 3,700). In the
+re-evaluation with `typesafe/jev-1.16` and the response itself in the request, the single question was clearly behind
+(+0.022 against +0.072 over the built-in scoring at a 25% budget), so yes/no stays. See the experiments on
+[few-shot examples](../experiments/path-selection/README.md#few-shot-examples-in-jevs-input) and the
+[re-evaluation](../experiments/decision-models/README.md).
 
 **Do I need an OpenRouter account?** Yes, an API key with credit. Jev has no separate sign-up.
 

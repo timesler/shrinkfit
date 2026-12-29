@@ -49,7 +49,7 @@ options:
       --jev-timeout MS         give up on --jev after this long (default 3000)
       --jev-base-url URL       Decisions API base (default https://openrouter.ai/api)
       --jev-examples N         labelled examples shown with each --jev request: the N most
-                               similar from the bundled bank (default 4; 0 for none)
+                               similar from the bank (default 0: none; 4 with --jev-bank)
       --jev-weight W           how far --jev scores replace the built-in ones, 0..1
                                (default 1: fields it scores are ranked by it alone)
       --jev-bank FILE          your own bank of labelled examples (JSON) instead of the

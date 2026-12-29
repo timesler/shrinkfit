@@ -35,7 +35,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::{Mutex, OnceLock};
 
 /// The model asked by default.
-pub const DEFAULT_MODEL: &str = "typesafe/jev-1.13";
+pub const DEFAULT_MODEL: &str = "typesafe/jev-1.16";
 /// Where the Decisions API lives (`<base>/alpha/decisions`).
 pub const DEFAULT_BASE_URL: &str = "https://openrouter.ai/api";
 /// Environment variable holding the OpenRouter API key.
@@ -43,8 +43,11 @@ pub const KEY_ENV: &str = "OPENROUTER_API_KEY";
 /// Default time allowed for the whole request.
 pub const DEFAULT_TIMEOUT_MS: u64 = 3000;
 
-/// How many labelled examples go into each request by default.
-pub const DEFAULT_EXAMPLES: usize = 4;
+/// How many labelled examples go into each request by default. None: with the default
+/// model they did not help (see experiments/decision-models).
+pub const DEFAULT_EXAMPLES: usize = 0;
+/// How many go in when you supply your own bank and leave `examples` at 0.
+pub const OWN_BANK_EXAMPLES: usize = 4;
 const MAX_EXAMPLES: usize = 12;
 /// How many score sets the process-wide cache keeps.
 const CACHE_ENTRIES: usize = 256;
@@ -71,8 +74,9 @@ pub struct JevOptions {
     pub timeout_ms: u64,
     /// Name of the tool that produced the document (context for the model).
     pub tool: Option<String>,
-    /// How many labelled examples to show the model with the request (0 for none).
-    /// The most similar ones are picked from the bank.
+    /// How many labelled examples to show the model with the request (default 0: none).
+    /// The most similar ones are picked from the bank. With your own `bank`, 0 means
+    /// `OWN_BANK_EXAMPLES`: a bank is only supplied to be used.
     pub examples: usize,
     /// How strongly the model's scores replace the built-in ones, 0 to 1. At the
     /// default of 1 a field the model scored is ranked by the model alone.
@@ -295,7 +299,11 @@ fn builtin_bank() -> &'static [Example] {
 /// The `k` labelled examples most like this document (overlap of field names and
 /// tool name), at most one per tool so they are not near-duplicates.
 fn pick_examples(cfg: &JevOptions, listed: &[Field]) -> Result<Vec<Example>, String> {
-    if cfg.examples == 0 {
+    let wanted = match (cfg.examples, &cfg.bank) {
+        (0, Some(_)) => OWN_BANK_EXAMPLES,
+        (k, _) => k,
+    };
+    if wanted == 0 {
         return Ok(Vec::new());
     }
     let custom;
@@ -328,7 +336,7 @@ fn pick_examples(cfg: &JevOptions, listed: &[Field]) -> Result<Vec<Example>, Str
         if tools.insert(bank[i].tool.clone()) {
             picked.push(bank[i].clone());
         }
-        if picked.len() == cfg.examples {
+        if picked.len() == wanted {
             break;
         }
     }
@@ -979,11 +987,21 @@ mod tests {
         let tools: Vec<&str> = picked.iter().map(|e| e.tool.as_str()).collect();
         assert_eq!(tools[0], "calendar_list_events", "{tools:?}");
         assert_eq!(picked.len(), 3);
+        // No count: nothing from the bundled bank, OWN_BANK_EXAMPLES from your own.
         let none = JevOptions {
             examples: 0,
+            bank: None,
             ..cfg.clone()
         };
         assert!(pick_examples(&none, &fields(&v)).unwrap().is_empty());
+        let own = JevOptions {
+            examples: 0,
+            ..cfg.clone()
+        };
+        assert_eq!(
+            pick_examples(&own, &fields(&v)).unwrap().len(),
+            OWN_BANK_EXAMPLES
+        );
         let one = JevOptions { examples: 1, ..cfg };
         assert_eq!(pick_examples(&one, &fields(&v)).unwrap().len(), 1);
     }
@@ -994,10 +1012,11 @@ mod tests {
         let f = fields(&v);
         let cfg = JevOptions {
             tool: Some("search".into()),
+            examples: 4,
             ..JevOptions::default()
         };
         let examples = pick_examples(&cfg, &f).unwrap();
-        assert_eq!(examples.len(), DEFAULT_EXAMPLES);
+        assert_eq!(examples.len(), 4);
         let body = parse(&request_body(&cfg, None, &f, &examples));
         let Some(Value::String(state)) = get(&body, "state") else {
             panic!()
@@ -1014,7 +1033,7 @@ mod tests {
         else {
             panic!()
         };
-        assert_eq!(ex.len(), DEFAULT_EXAMPLES);
+        assert_eq!(ex.len(), 4);
         let Some(Value::Array(fs)) = get(&ex[0], "fields") else {
             panic!()
         };

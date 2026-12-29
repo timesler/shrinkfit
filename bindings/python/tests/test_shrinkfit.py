@@ -186,7 +186,7 @@ class ShrinkTests(unittest.TestCase):
         self.assertEqual(list(json.loads(r.text)["results"][0]), ["beta"])
         self.assertTrue(r.report["model_scoring"].startswith("scored 3 fields"))
         self.assertEqual(seen, [("/api/alpha/decisions", "Bearer test-key")])
-        self.assertEqual(len(states[0]["labelled_examples"]), 4)      # four labelled examples by default
+        self.assertNotIn("labelled_examples", states[0])             # no labelled examples by default
         # The same field set again (different values) is answered from memory: no second request.
         again = {"results": [{**row, "alpha": "other " + row["alpha"]} for row in rows]}
         r2 = shrink_with_report(again, 1500, array_strategy="condense", indent=0,
@@ -194,8 +194,8 @@ class ShrinkTests(unittest.TestCase):
         self.assertIn("(cached)", r2.report["model_scoring"])
         self.assertEqual(len(seen), 1)
         shrink_with_report(data, 1500, array_strategy="condense", indent=0,
-                           jev={"api_key": "test-key", "base_url": base, "examples": 0})
-        self.assertNotIn("labelled_examples", states[1])
+                           jev={"api_key": "test-key", "base_url": base, "examples": 2})
+        self.assertEqual(len(states[1]["labelled_examples"]), 2)   # jev.examples reaches the core
         del seen[1:]
         # No key: nothing is sent and the built-in scoring is used.
         os.environ.pop("OPENROUTER_API_KEY", None)
